@@ -1,0 +1,177 @@
+datasource db {
+  provider = "sqlite"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id                 String               @id @default(uuid())
+  email              String               @unique
+  password           String
+  phone              String?
+  name               String
+  role               String               @default("BUYER") // "BUYER", "OWNER", "ADMIN"
+  city               String               @default("الخرطوم")
+  isVerified         Boolean              @default(false)
+  badgeType          String               @default("NONE") // "NONE", "VERIFIED_OWNER", "VERIFIED_BROKER", "VERIFIED_OFFICE"
+  rating             Float                @default(5.0)
+  subscription       String               @default("FREE") // "FREE", "PRO", "OFFICE", "ENTERPRISE"
+  createdAt          DateTime             @default(now())
+  
+  properties         Property[]
+  requests           PropertyRequest[]
+  
+  buyerAppointments  ViewingAppointment[] @relation("BuyerAppointments")
+  ownerAppointments  ViewingAppointment[] @relation("OwnerAppointments")
+  
+  sentMessages       Message[]            @relation("SentMessages")
+  receivedMessages   Message[]            @relation("ReceivedMessages")
+  
+  serviceProfile     ServiceProfile?
+  citySuggestions    CitySuggestion[]
+}
+
+model Property {
+  id              String               @id @default(uuid())
+  title           String
+  titleEn         String
+  description     String
+  descriptionEn   String
+  price           Float
+  area            Float
+  rooms           Int
+  bathrooms       Int
+  type            String               // "APARTMENT", "VILLA", "LAND", "OFFICE", "BUILDING"
+  status          String               // "SALE", "RENT"
+  isFurnished     Boolean              @default(false)
+  photos          String               // Store as JSON string of URLs
+  videoUrl        String?
+  virtualTourUrl  String?
+  lat             Float                @default(24.7136)
+  lng             Float                @default(46.6753)
+  isApproved      Boolean              @default(true)
+  viewsCount      Int                  @default(0)
+  isFeatured      Boolean              @default(false)
+  isUrgent        Boolean              @default(false)
+  isTopSearch     Boolean              @default(false)
+  city            String               @default("Riyadh")
+  region          String               @default("Olaya")
+  createdAt       DateTime             @default(now())
+  
+  ownerId         String
+  owner           User                 @relation(fields: [ownerId], references: [id])
+  
+  offers          Offer[]
+  auction         Auction?
+  appointments    ViewingAppointment[]
+}
+
+model PropertyRequest {
+  id        String   @id @default(uuid())
+  city      String
+  budget    Float
+  specs     String
+  createdAt DateTime @default(now())
+  
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  
+  offers    Offer[]
+}
+
+model Offer {
+  id              String          @id @default(uuid())
+  propertyId      String
+  property        Property        @relation(fields: [propertyId], references: [id])
+  requestId       String
+  request         PropertyRequest @relation(fields: [requestId], references: [id])
+  price           Float
+  message         String
+  status          String          @default("PENDING") // "PENDING", "ACCEPTED", "REJECTED"
+  createdAt       DateTime        @default(now())
+}
+
+model Auction {
+  id         String   @id @default(uuid())
+  propertyId String   @unique
+  property   Property @relation(fields: [propertyId], references: [id])
+  minBid     Float
+  currentBid Float
+  startTime  DateTime
+  endTime    DateTime
+  status     String   @default("ACTIVE") // "ACTIVE", "CLOSED"
+  bids       String   @default("[]") // JSON string of bid objects: {bidder: string, amount: number, time: string}
+}
+
+model ViewingAppointment {
+  id         String   @id @default(uuid())
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id])
+  buyerId    String
+  buyer      User     @relation("BuyerAppointments", fields: [buyerId], references: [id])
+  ownerId    String
+  owner      User     @relation("OwnerAppointments", fields: [ownerId], references: [id])
+  dateTime   DateTime
+  status     String   @default("PENDING") // "PENDING", "ACCEPTED", "REJECTED", "RESCHEDULED"
+  message    String?
+}
+
+model Message {
+  id         String   @id @default(uuid())
+  senderId   String
+  sender     User     @relation("SentMessages", fields: [senderId], references: [id])
+  receiverId String
+  receiver   User     @relation("ReceivedMessages", fields: [receiverId], references: [id])
+  content    String
+  timestamp  DateTime @default(now())
+  isRead     Boolean  @default(false)
+}
+
+model CrmLead {
+  id         String   @id @default(uuid())
+  officeId   String   // The agency or office user ID
+  agentId    String?  // Sub-agent ID if any
+  name       String
+  email      String?
+  phone      String?
+  type       String   @default("LEAD") // "LEAD", "PROSPECT", "BUYER", "TENANT"
+  stage      String   @default("NEW") // "NEW", "CONTACTING", "VIEWING", "NEGOTIATING", "WON", "LOST"
+  value      Float    @default(0.0)
+  commission Float    @default(0.0)
+  notes      String?
+  tasks      String   @default("[]") // JSON string of tasks/reminders
+  createdAt  DateTime @default(now())
+}
+
+model ServiceProfile {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id])
+  category      String   // "LAWYER", "ENGINEER", "MOVING", "FINISHING", "CLEANING", "EVALUATION"
+  title         String
+  titleEn       String
+  description   String
+  descriptionEn String
+  rating        Float    @default(5.0)
+  reviews       String   @default("[]") // JSON string of review objects: {reviewer: string, rating: number, text: string}
+  createdAt     DateTime @default(now())
+}
+
+model CityRegion {
+  id         String @id @default(uuid())
+  cityName   String
+  cityNameEn String
+  regions    String // JSON array of region names
+}
+
+model CitySuggestion {
+  id          String   @id @default(uuid())
+  cityName    String
+  cityNameEn  String
+  status      String   @default("PENDING") // "PENDING", "APPROVED", "REJECTED"
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id])
+  createdAt   DateTime @default(now())
+}
